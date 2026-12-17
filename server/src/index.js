@@ -75,7 +75,16 @@ app.use('/api', (req, res) => res.status(404).json({ error: 'API endpoint not fo
 app.use((req, res) => res.status(404).json({ error: 'Not found' }));
 
 app.use((err, req, res, next) => {
-  console.error(`[${new Date().toISOString()}]`, err);
+  console.error(`[${new Date().toISOString()}] ${req.method} ${req.originalUrl}`, err);
+  if (err.type === 'entity.parse.failed' || (err instanceof SyntaxError && err.status === 400)) {
+    return res.status(400).json({ error: 'Request data is not valid. Please try again.' });
+  }
+  if (err.type === 'entity.too.large') {
+    return res.status(413).json({ error: 'Request data is too large' });
+  }
+  if (err.status && err.status >= 400 && err.status < 500) {
+    return res.status(err.status).json({ error: err.message || 'Invalid request' });
+  }
   if (String(err.message || '').includes('UNIQUE constraint')) {
     return res.status(400).json({ error: 'A record with these details already exists' });
   }

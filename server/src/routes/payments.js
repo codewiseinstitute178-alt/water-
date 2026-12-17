@@ -10,6 +10,14 @@ const {
 const router = express.Router();
 const METHODS = ['Cash', 'Bank Transfer', 'Easypaisa', 'JazzCash', 'Online'];
 
+// Keep an empty or missing agent as null (never 0, which fails the foreign key).
+function resolveAgentId(value, fallback) {
+  const raw = value === undefined || value === '' ? fallback : value;
+  if (raw === null || raw === undefined || raw === '') return null;
+  const num = Number(raw);
+  return Number.isFinite(num) && num > 0 ? num : null;
+}
+
 function validate(body, customer) {
   if (!body.customer_id) return 'Customer is required';
   if (!customer) return 'Customer not found';
@@ -68,7 +76,7 @@ router.post('/', async (req, res) => {
   const status = body.status || 'paid';
   if (status === 'paid' && customer.status !== 'active') return res.status(400).json({ error: 'Cannot record a paid payment for an inactive customer' });
   const paymentDate = body.payment_date || todayStr();
-  const agentId = body.agent_id === '' || body.agent_id === null ? null : Number(body.agent_id ?? customer.agent_id);
+  const agentId = resolveAgentId(body.agent_id, customer.agent_id);
   if (agentId && !(await db.get('SELECT id FROM employees WHERE id = ?', agentId))) return res.status(400).json({ error: 'Agent not found' });
   const info = await db.run(`
     INSERT INTO payments (customer_id, agent_id, amount, method, period, status, payment_date, notes, created_at)
@@ -98,7 +106,7 @@ router.put('/:id', async (req, res) => {
   if ((body.status || 'paid') === 'paid' && existing.status !== 'paid' && customer.status !== 'active') {
     return res.status(400).json({ error: 'Cannot approve a payment for an inactive customer' });
   }
-  const agentId = body.agent_id === '' || body.agent_id === null ? null : Number(body.agent_id ?? existing.agent_id);
+  const agentId = resolveAgentId(req.body?.agent_id, existing.agent_id);
   if (agentId && !(await db.get('SELECT id FROM employees WHERE id = ?', agentId))) return res.status(400).json({ error: 'Agent not found' });
   await db.run('UPDATE payments SET customer_id = ?, agent_id = ?, amount = ?, method = ?, period = ?, status = ?, payment_date = ?, notes = ? WHERE id = ?',
     customer.id, agentId, Number(body.amount), body.method || 'Cash', body.period, body.status || 'paid', body.payment_date || todayStr(), body.notes ?? existing.notes, id);
