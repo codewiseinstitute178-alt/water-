@@ -1,2 +1,20 @@
+# Vercel
 .vercel
+.env
+.env.*
+.env.local
+
+# Dependencies and builds
+node_modules/
+client/node_modules/
+server/node_modules/
+client/dist/
+*.log
+
+# Local data, backups and tools (never publish)
+server/data/
+server/backups/
+tools/
+.cloud-attachments/
+.freebuff/
 .env*
